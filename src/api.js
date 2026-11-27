@@ -194,11 +194,17 @@ function checkAnswers(qs, answers) {
   }
   return out;
 }
-function checkPerson(d) {
-  const org = ORGS.includes(d.org) ? d.org : '';
+function orgsFor(p) {
+  const c = Array.isArray(p.categories) && p.categories.length ? p.categories : [p.category];
+  if (c.includes('전사') || !c.some((x) => ORGS.includes(x))) return ORGS;
+  return ORGS.filter((o) => c.includes(o));
+}
+function checkPerson(d, allowed = ORGS, keep = '') {
+  const org = allowed.length === 1 ? allowed[0] : (ORGS.includes(d.org) ? d.org : '');
   const name = str(d.name, 20).replace(/\s+/g, ' ');
   const empNo = String(d.empNo ?? '').trim();
   if (!org) fail(400, '소속을 골라 주세요.');
+  if (!allowed.includes(org) && org !== keep) fail(400, `이 봉사는 ${allowed.join('·')} 소속만 신청할 수 있어요.`);
   if (!name || /[<>{}\d]/.test(name)) fail(400, '이름을 확인해 주세요.');
   if (!/^\d{6}$/.test(empNo)) fail(400, '사번은 숫자 6자리로 적어 주세요.');
   return { org, name, empNo };
@@ -344,7 +350,7 @@ async function createSignup(req, env) {
   const p = { id: row.id, ...JSON.parse(row.data) };
   if (p.applyMode === 'naver') fail(400, '이 봉사는 네이버폼으로 신청해요.');
   if (programState(p) !== 'open') fail(400, '모집이 마감된 봉사예요.');
-  const person = checkPerson(d);
+  const person = checkPerson(d, orgsFor(p));
   const answers = checkAnswers(p.questions || [], d.answers);
   const id = randomId(), token = randomId() + randomId();
   try {
@@ -373,7 +379,7 @@ async function mySignup(req, env, id, method, url) {
   if (!row) fail(404, '공고를 찾지 못했어요.');
   const p = { id: row.id, ...JSON.parse(row.data) };
   if (programState(p) === 'past') fail(400, '종료된 봉사는 수정할 수 없어요.');
-  const person = checkPerson(d);
+  const person = checkPerson(d, orgsFor(p), s.org);
   const answers = checkAnswers(p.questions || [], d.answers);
   try {
     await env.DB.prepare('UPDATE signups SET org = ?, name = ?, emp_no = ?, answers = ?, updated_at = ? WHERE id = ?')
