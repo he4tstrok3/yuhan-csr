@@ -228,6 +228,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .applybox h3{font-family:var(--f-serif);font-weight:400;font-size:24px}
 .applybox .note{font-size:14.5px;color:var(--slate);margin:0}
 .applybox .btn.lg{justify-self:stretch}
+.applybox.formbox{background:#fff;border:1px solid #DCDDD0;padding:clamp(22px,3vw,36px);margin-top:32px;box-shadow:0 1px 0 rgba(30,38,24,.04),0 12px 32px -18px rgba(30,38,24,.25)}
+.applybox.formbox .in{background:transparent}
 .meter{display:flex;align-items:center;gap:14px;font-size:14px}
 .bar{flex:1;height:2px;background:var(--rule);max-width:240px}
 .bar i{display:block;height:100%;background:var(--olive)}
@@ -699,6 +701,7 @@ const getProg=id=>S.programs.find(p=>p.id===id);
 const getArch=id=>S.archive.find(a=>a.id===id);
 function myEntry(pid){const m=S.mine&&S.mine[pid];return m&&m.data?m.data:null}
 const ORGS=['본사','연구소','공장'];
+const orgsFor=p=>{const c=catsOf(p);return c.includes('전사')||!c.some(x=>ORGS.includes(x))?ORGS:ORGS.filter(o=>c.includes(o))};
 const who_=a=>a.name||nm(a.uid);
 const QTYPES={text:'짧은 답',long:'긴 답',choice:'하나 선택',multi:'여러 개 선택'};
 const BANNED_Q=/주민|계좌|카드\s*번호|비밀번호|패스워드|여권/;
@@ -895,9 +898,9 @@ function renderApply(){
   else if(me&&!editing)box=`<div class="applybox"><h3>${me.confirmed?'신청이 완료되었어요':'대기 '+me.wait+'번으로 접수되었어요'}</h3>
       ${mine?`<dl class="facts" style="margin:0"><dt>소속</dt><dd>${esc(mine.org||mine.team||'')}</dd><dt>이름</dt><dd>${esc(mine.name||'')}</dd><dt>사번</dt><dd>${esc(mine.empNo||'')}</dd>${qs.map(q=>`<dt>${esc(q.label)}</dt><dd>${esc(ansText(myAns[q.id]))||'<span style="color:var(--slate)">답 없음</span>'}</dd>`).join('')}</dl>`:''}
       <div class="row">${mine?`<button class="btn" data-act="editAnswers" data-id="${esc(p.id)}">답변 수정</button>`:''}<button class="btn quiet" data-act="cancel" data-id="${esc(p.id)}">신청 취소</button></div><p class="note">수정·취소는 신청한 기기에서만 할 수 있어요.</p></div>`;
-  else if(S.db&&S.uid){const isFull=!editing&&cap&&n>=cap;box=`<form class="applybox" id="ap-form" data-pid="${esc(p.id)}" novalidate><h3>${editing?'답변 수정':isFull?'대기 신청':'신청서'}</h3>
+  else if(S.db&&S.uid){const isFull=!editing&&cap&&n>=cap;box=`<form class="applybox formbox" id="ap-form" data-pid="${esc(p.id)}" novalidate><h3>${editing?'답변 수정':isFull?'대기 신청':'신청서'}</h3>
       ${isFull?`<p class="note">정원이 찼어요. 대기 ${n-cap+1}번으로 접수돼요.</p>`:''}
-      <div class="field"><label for="ap-org">소속 <span class="req">*</span></label><select class="in" id="ap-org"><option value="">선택해 주세요</option>${ORGS.map(o=>`<option${(editing&&mine?mine.org:lastOrg())===o?' selected':''}>${o}</option>`).join('')}</select></div>
+      ${(()=>{const al=orgsFor(p),cur=editing&&mine?mine.org:lastOrg();if(al.length===1)return `<input type="hidden" id="ap-org" value="${al[0]}">`;return `<div class="field"><label for="ap-org">소속 <span class="req">*</span></label><select class="in" id="ap-org"><option value="">선택해 주세요</option>${al.map(o=>`<option${cur===o?' selected':''}>${o}</option>`).join('')}</select></div>`})()}
       <div class="grid2"><div class="field"><label for="ap-name">이름 <span class="req">*</span></label><input class="in" id="ap-name" maxlength="20" autocomplete="name" value="${esc(editing&&mine?mine.name||'':S.meName||'')}"></div>
       <div class="field"><label for="ap-emp">사번 <span class="req">*</span></label><input class="in" id="ap-emp" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="숫자 6자리" value="${esc(editing&&mine?mine.empNo||'':'')}"></div></div>
       ${qs.map(q=>qField(q,editing?myAns[q.id]:undefined)).join('')}
