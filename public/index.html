@@ -768,7 +768,7 @@ function syncSteps(){if(S.view!=='home')return;if(!stepEls.length||!stepEls[0].i
   const mid=innerHeight*.5;let best=0,bd=Infinity;for(const el of steps){const r=el.getBoundingClientRect();if(r.bottom<-innerHeight||r.top>innerHeight*2)continue;const d=Math.abs((r.top+r.bottom)/2-mid);if(d<bd){bd=d;best=+el.dataset.i}}
   if(best!==curStep){curStep=best;setStep(best,S._scA||[])}}
 function renderScrolly(){
-  const A=S.archive.slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,6);
+  const A=S.archive.slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,5);
   const sig=JSON.stringify([S.loaded.archive,A.map(a=>[a.id,a.title,a.date,a.place,a.summary,(a.photos||[])[0],a.sample])]);
   if(sig===S._scSig)return;S._scSig=sig;S._scA=A;curStep=-1;
   $('#frame').innerHTML=A.length?A.map((a,i)=>`<div class="layer${i?'':' on'}">${(a.photos||[])[0]?`<img src="${blob(a.photos[0])}" alt="${esc(a.title)}" loading="lazy">`:art(a.title,full(a.date),a.id)}</div>`).join('')
@@ -785,7 +785,8 @@ function renderScrolly(){
 function renderBgs(){const ph=S.archive.slice().sort((a,b)=>a.date<b.date?1:-1).flatMap(a=>(a.photos||[]).slice(0,2));
   const put=(id,pid)=>{const el=$('#'+id),ch=el&&el.parentElement;if(!el)return;const cur=el.dataset.pid||'';if(cur===(pid||''))return;el.dataset.pid=pid||'';
     el.innerHTML=pid?`<img src="${blob(pid)}" alt="">`:'';ch.classList.toggle('photo',!!pid)};
-  put('bg-manifesto',ph[1]||ph[0]);put('bg-voices',ph[4]||ph[2]||ph[0])}
+  const cf=S.config||{},ok=k=>/^[a-f0-9]{32}$/.test(k||'')?k:'';
+  put('bg-manifesto',ok(cf.bgManifesto)||ph[1]||ph[0]);put('bg-voices',ok(cf.bgVoices)||ph[4]||ph[2]||ph[0])}
 function parallax(){if(reduceMotion||lightFx||S.view!=='home')return;const ims=[...document.querySelectorAll('.bgph img')];const ys=ims.map(im=>{const r=im.parentElement.getBoundingClientRect();return r.bottom<0||r.top>innerHeight?null:(r.top+r.height/2-innerHeight/2)*-.12});ims.forEach((im,i)=>{if(ys[i]!=null)im.style.transform=`translateY(${ys[i].toFixed(1)}px)`})}
 function setStep(i,A){
   document.querySelectorAll('#frame .layer').forEach((l,k)=>l.classList.toggle('on',k===i));
