@@ -294,11 +294,15 @@ textarea.in{resize:vertical;min-height:110px;line-height:1.7;font-family:var(--f
 .sh-body{padding:28px;display:grid;gap:20px}
 .sh-cover{aspect-ratio:16/9;max-width:100%;position:relative;background:var(--olive);overflow:hidden}
 .sh-cover img.ph{width:100%;height:100%;object-fit:cover;display:block}
+/* uploaded poster/photo: show at its own ratio, no crop */
+.apply .cover.natural,.sh-cover.natural{aspect-ratio:auto;background:none;position:relative;top:0}
+.cover.natural img.ph,.sh-cover.natural img.ph{height:auto;object-fit:initial;cursor:zoom-in}
 .sh-title{font-family:var(--f-serif);font-weight:300;font-size:32px;line-height:1.3}
 .sheet .facts{margin:0;padding:20px 0}
 .field{display:grid;gap:4px;min-width:0}
 .field label{font-size:12.5px;font-weight:500;letter-spacing:.12em;color:var(--ink)}
 .hint{font-size:12.5px;color:var(--slate);letter-spacing:0;font-weight:400}
+.ts-hint{color:#A3322A;margin:6px 0 0;line-height:1.55}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px 28px}
 @media (max-width:520px){.grid2{grid-template-columns:1fr}}
 .check{display:flex;gap:10px;align-items:center;font-size:14.5px}
@@ -646,7 +650,14 @@ async function loadMine(){const saved=readMine();for(const[pid,m]of Object.entri
 const TS={key:'',ready:null,ids:{}};
 function tsLoad(){if(!TS.key)return Promise.resolve(false);if(TS.ready)return TS.ready;
   TS.ready=new Promise(res=>{window.onTsLoad=()=>res(true);const sc=document.createElement('script');sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTsLoad&render=explicit';sc.async=true;sc.onerror=()=>res(false);document.head.appendChild(sc)});return TS.ready}
-async function tsMount(el){if(!el||!TS.key||el.dataset.ts)return;el.dataset.ts='1';if(!(await tsLoad())||!window.turnstile)return;try{TS.ids[el.id]=turnstile.render(el,{sitekey:TS.key,size:'flexible',language:'ko'})}catch(e){}}
+async function tsMount(el){if(!el||!TS.key||el.dataset.ts)return;el.dataset.ts='1';if(!(await tsLoad())||!window.turnstile){tsHint(el,'load');return}try{TS.ids[el.id]=turnstile.render(el,{sitekey:TS.key,size:'flexible',language:'ko',
+    'error-callback':code=>{tsHint(el,code);return false},'callback':()=>tsHint(el,null)})}catch(e){tsHint(el,'load')}}
+function tsHint(el,code){let h=el.nextElementSibling;if(!h||!h.classList.contains('ts-hint')){h=document.createElement('p');h.className='ts-hint hint';h.setAttribute('role','alert');el.after(h)}
+  if(code==null){h.remove();return}const c=String(code);
+  h.textContent=/^1102/.test(c)?`보안 확인에 이 주소가 등록되어 있지 않아요. 담당자에게 알려 주세요. (오류 ${c})`
+    :/^(1101|4000)/.test(c)?`보안 확인 설정에 문제가 있어요. 담당자에게 알려 주세요. (오류 ${c})`
+    :/^(2005|1060|load)/.test(c)?`보안 확인 서버에 연결하지 못했어요. 회사 네트워크·VPN이나 앱 안 브라우저에서 막혔을 수 있어요. Chrome·Edge로 열거나 휴대폰 데이터로 다시 시도해 주세요. (오류 ${c})`
+    :`보안 확인을 마치지 못했어요. 새로 고침 후 다시 시도해 주세요. (오류 ${c})`}
 function tsToken(id){if(!TS.key||!window.turnstile||TS.ids[id]==null)return'';try{return turnstile.getResponse(TS.ids[id])||''}catch(e){return''}}
 function tsReset(id){if(window.turnstile&&TS.ids[id]!=null)try{turnstile.reset(TS.ids[id])}catch(e){}}
 function needTs(id){if(TS.key&&!tsToken(id)){toast('로봇이 아님을 확인해 주세요');return true}return false}
@@ -669,6 +680,7 @@ function cooldown(){const left=Math.ceil((S.lastPost+20000-Date.now())/1000);if(
 const voteKey=i=>i.author+'~'+i.id;
 const voteCount=i=>+i.votes||0;
 function art(title,sub,seed){return `<div class="art g${hash(seed||title)%4}"><img class="wm" src="symbol.png" alt=""><b>${esc(title)}</b>${sub?`<small>${esc(sub)}</small>`:''}</div>`}
+function coverPic(p){return p.cover?`<img class="ph" src="${blob(p.cover)}" alt="${esc(p.title)} 안내 이미지" data-act="zoom">`:pic(p.cover,p.category,'',p.id)}
 function pic(id,title,sub,seed){return id?`<img class="ph" src="${blob(id)}" alt="${esc(title)}" loading="lazy">`:art(title,sub,seed)}
 
 function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,2800)}
@@ -864,7 +876,7 @@ function peek(kind,id){
     <dl class="facts" style="margin:0"><dt>일시</dt><dd>${full(p.date)} ${esc(p.time||'')}</dd><dt>장소</dt><dd>${esc(p.place||'-')}</dd>${cap?`<dt>정원</dt><dd>${cap}명${n!=null?` · 현재 ${n}명 신청`:''}</dd>`:''}</dl>
     ${p.desc?`<p style="margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(p.desc)}</p>`:''}
     <div class="sh-foot"><button class="btn quiet" data-act="close">닫기</button>${st==='open'?`<button class="btn go lg" data-act="openApply" data-id="${esc(p.id)}">신청하기 →</button>`:`<button class="btn" data-act="openApply" data-id="${esc(p.id)}">자세히 보기</button>`}</div>`,
-    `<div class="sh-cover">${pic(p.cover,p.category,'',p.id)}</div>`);
+    `<div class="sh-cover${p.cover?' natural':''}">${coverPic(p)}</div>`);
 }
 
 /* ---------- apply page ---------- */
@@ -895,7 +907,7 @@ function renderApply(){
   else box=`<div class="applybox"><h3>로그인이 필요해요</h3></div>`;
   el.innerHTML=`<div class="back"><button class="btn sm" data-act="nav" data-view="calendar">← 봉사 일정</button></div>
     <div class="apply">
-      <div class="cover">${pic(p.cover,p.category,'',p.id)}</div>
+      <div class="cover${p.cover?' natural':''}">${coverPic(p)}</div>
       <div>
         <div class="row" style="gap:6px">${siteTags(p,true)}${dTag(p)}${p.sample?'<span class="pill ex">예시</span>':''}</div>
         <h1>${esc(p.title)}</h1>
