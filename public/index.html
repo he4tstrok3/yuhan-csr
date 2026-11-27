@@ -145,20 +145,32 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 @supports (height:1svh){.stage{top:calc(72px + 6svh);height:calc(88svh - 72px)}.step{min-height:78svh}.step-intro{min-height:48svh}.step-end{min-height:46svh}}
 @media (max-width:860px){
   .scrolly{grid-template-columns:1fr;gap:0;padding-top:72px}
-  /* mobile: no sticky stage — each record is one photo + text card that scrolls normally */
-  .stage{display:none}
-  .step,.step-intro,.step-end{min-height:auto!important;opacity:1;transition:none;justify-content:flex-start}
-  .step{padding-bottom:64px}
-  .step-intro{padding-bottom:36px}
-  .step-end{padding-bottom:0}
-  .steps .step-ph{display:block;aspect-ratio:4/3;overflow:hidden;background:var(--olive);margin-bottom:22px}
-  .step-ph img{width:100%;height:100%;object-fit:cover;display:block}
-  .step-ph .art{height:100%}
-  .step h3{margin-top:10px}
+  /* mobile: title + photo + text pinned together as one set; scrolling swaps the record */
+  .scrolly{display:block;padding-block:0}
+  .stage{position:sticky;top:var(--toph,90px);height:calc(100vh - var(--toph,90px));z-index:1;margin:0;padding:22px 0 20px;gap:12px;background:var(--olive-d);overflow:hidden}
+  @supports (height:1svh){.stage{height:calc(100svh - var(--toph,90px))}}
+  .stage-title{display:block!important;margin:0;font-size:clamp(26px,7.4vw,32px);line-height:1.25}
+  .stage-title br{display:none}
+  .frame{flex:1 1 0;min-height:120px;max-height:46svh;width:100%}
+  .stage-foot{order:3}
+  .stage-text{display:grid!important;order:4;min-height:0}
+  .stage-text>div{grid-area:1/1;opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s .35s}
+  .stage-text>div.on{opacity:1;visibility:visible;transition:opacity .35s ease}
+  .stage-text .lab{opacity:.8;font-size:13px;letter-spacing:.12em}
+  .stage-text h3{font-weight:700;letter-spacing:-.03em;font-size:24px;line-height:1.3;margin:6px 0 0}
+  .stage-text .meta{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:13.5px;margin-top:8px;opacity:.8}
+  .stage-text p{margin:10px 0 0;font-size:15px;opacity:.85;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .stage-text .btn{margin-top:12px}
+  @media (max-height:700px){.stage-text p{-webkit-line-clamp:2}}
+  .steps .step{visibility:hidden;min-height:56vh!important;padding:0}
+  @supports (height:1svh){.steps .step{min-height:56svh!important}}
+  .steps .step-intro,.steps .step-end{display:none}
+  .stage-more{display:inline-flex!important}
+  #stage-label{display:none}
   .progress{display:none}
   .rv{transition-duration:.5s}.rv.pre{transform:translateY(16px)}
 }
-.step-ph{display:none}
+.step-ph,.stage-title,.stage-text,.stage-more{display:none}
 
 /* placeholder art (square) */
 .art{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(18px,3vw,36px);overflow:hidden}
@@ -556,7 +568,7 @@ textarea.in{font-size:16px}
   <!-- 4 records scrollytelling -->
   <div class="ch deep">
     <div class="wrap scrolly" id="scrolly">
-      <div class="stage" id="stage"><div class="frame" id="frame"></div><div class="stage-foot"><span id="stage-label">현장의 기록</span><span id="stage-count"></span></div></div>
+      <div class="stage" id="stage"><h2 class="ch-title stage-title">우리가 함께한<br> 순간들</h2><div class="frame" id="frame"></div><div class="stage-foot"><span id="stage-label">현장의 기록</span><span id="stage-count"></span><button class="btn on-dark sm stage-more" data-act="nav" data-view="gallery">전체 보기 →</button></div><div class="stage-text" id="stage-text"></div></div>
       <div class="steps" id="steps"></div>
     </div>
   </div>
@@ -777,10 +789,17 @@ function renderHome(){
 }
 let curStep=-1;
 let stepEls=[];
-function syncSteps(){if(S.view!=='home'||mobileMQ.matches)return;if(!stepEls.length||!stepEls[0].isConnected)stepEls=[...document.querySelectorAll('#steps .step[data-i]')];const steps=stepEls;if(!steps.length)return;
+function syncSteps(){if(S.view!=='home')return;if(mobileMQ.matches){syncStepsMobile();return}if(!stepEls.length||!stepEls[0].isConnected)stepEls=[...document.querySelectorAll('#steps .step[data-i]')];const steps=stepEls;if(!steps.length)return;
   const mid=innerHeight*.5;let best=0,bd=Infinity;for(const el of steps){const r=el.getBoundingClientRect();if(r.bottom<-innerHeight||r.top>innerHeight*2)continue;const d=Math.abs((r.top+r.bottom)/2-mid);if(d<bd){bd=d;best=+el.dataset.i}}
   if(best!==curStep){curStep=best;setStep(best,S._scA||[])}}
+function syncStepsMobile(){const box=$('#steps'),A=S._scA||[];if(!box||!A.length)return;
+  if(!stepEls.length||!stepEls[0].isConnected)stepEls=[...box.querySelectorAll('.step[data-i]')];if(!stepEls.length)return;
+  const r=box.getBoundingClientRect(),h=r.height/stepEls.length||1;
+  const n=stepEls.length,i=Math.max(0,Math.min(n-1,Math.floor((innerHeight-r.top)/(r.height||1)*n)));
+  if(i!==curStep){curStep=i;setStep(i,A)}}
+function setTopH(){const t=document.querySelector('.top');if(t)document.documentElement.style.setProperty('--toph',Math.round(t.getBoundingClientRect().bottom)+'px')}
 function renderScrolly(){
+  setTopH();
   const A=S.archive.slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,5);
   const sig=JSON.stringify([S.loaded.archive,A.map(a=>[a.id,a.title,a.date,a.place,a.summary,(a.photos||[])[0],a.sample])]);
   if(sig===S._scSig)return;S._scSig=sig;S._scA=A;curStep=-1;
@@ -788,12 +807,15 @@ function renderScrolly(){
     :`<div class="layer on">${art('함께한 순간이 여기에 모여요','','x')}</div>`;
   let h=`<div class="step step-intro"><h2 class="ch-title">우리가 함께한<br>순간들</h2></div>`;
   if(!A.length)h+=`<div class="step on"><h3>${S.loaded.archive||S.offline?'아직 기록된 활동이 없어요':'기록을 불러오는 중이에요'}</h3></div>`;
-  h+=A.map((a,i)=>`<div class="step" data-i="${i}"><div class="step-ph">${(a.photos||[])[0]?`<img src="${blob(a.photos[0])}" alt="${esc(a.title)}" loading="lazy" decoding="async">`:art(a.title,full(a.date),a.id)}</div><div class="lab">${pd(a.date).getFullYear()}. ${md(a.date)}</div><h3>${esc(a.title)}</h3>
+  h+=A.map((a,i)=>`<div class="step" data-i="${i}"><div class="lab">${pd(a.date).getFullYear()}. ${md(a.date)}</div><h3>${esc(a.title)}</h3>
     <div class="meta">${a.place?`<span>${esc(a.place)}</span>`:''}${a.sample?'<span>예시 데이터</span>':''}</div>
     ${a.summary?`<p>${esc(a.summary)}</p>`:''}<button class="btn on-dark sm" data-act="archDetail" data-id="${esc(a.id)}">기록 자세히 보기</button></div>`).join('');
   h+=`<div class="step step-end"><button class="btn on-dark lg" data-act="nav" data-view="gallery">활동 갤러리 전체 보기</button></div>`;
   $('#steps').innerHTML=h;
-  setStep(0,A);syncSteps();
+  $('#stage-text').innerHTML=A.length?A.map((a,i)=>`<div class="${i?'':'on'}"><div class="lab">${pd(a.date).getFullYear()}. ${md(a.date)}</div><h3>${esc(a.title)}</h3>
+    <div class="meta">${a.place?`<span>${esc(a.place)}</span>`:''}${a.sample?'<span>예시 데이터</span>':''}</div>${a.summary?`<p>${esc(a.summary)}</p>`:''}
+    <button class="btn on-dark sm" data-act="archDetail" data-id="${esc(a.id)}">기록 자세히 보기</button></div>`).join(''):`<div class="on"><h3>${S.loaded.archive||S.offline?'아직 기록된 활동이 없어요':'기록을 불러오는 중이에요'}</h3></div>`;
+  stepEls=[];setStep(0,A);syncSteps();
 }
 function renderBgs(){const ph=S.archive.slice().sort((a,b)=>a.date<b.date?1:-1).flatMap(a=>(a.photos||[]).slice(0,2));
   const put=(id,pid)=>{const el=$('#'+id),ch=el&&el.parentElement;if(!el)return;const cur=el.dataset.pid||'';if(cur===(pid||''))return;el.dataset.pid=pid||'';
@@ -804,6 +826,7 @@ function parallax(){if(reduceMotion||lightFx||S.view!=='home')return;const ims=[
 function setStep(i,A){
   document.querySelectorAll('#frame .layer').forEach((l,k)=>l.classList.toggle('on',k===i));
   document.querySelectorAll('#steps .step[data-i]').forEach(s=>s.classList.toggle('on',+s.dataset.i===i));
+  document.querySelectorAll('#stage-text>div').forEach((d,k)=>d.classList.toggle('on',k===i));
   $('#stage-count').textContent=A.length?`${p2(i+1)} / ${p2(A.length)}`:'';
   $('#stage-label').textContent=A[i]?A[i].title:'현장의 기록';
 }
@@ -816,13 +839,13 @@ function observeReveal(){
 let ticking=false,docH=0,lastW=innerWidth;
 const measure=()=>{docH=document.documentElement.scrollHeight};
 if('ResizeObserver' in window)new ResizeObserver(measure).observe(document.body);
-addEventListener('scroll',()=>{if(ticking||mobileMQ.matches)return;ticking=true;requestAnimationFrame(()=>{ticking=false;
+addEventListener('scroll',()=>{if(ticking)return;ticking=true;if(mobileMQ.matches){requestAnimationFrame(()=>{ticking=false;syncSteps()});return}requestAnimationFrame(()=>{ticking=false;
   const y=scrollY,vh=innerHeight;if(!docH)measure();
   syncSteps();parallax();
   const max=docH-vh;$('#progress').style.transform=`scaleX(${max>0?Math.min(1,y/max).toFixed(4):0})`;
   if(S.view==='home'&&!reduceMotion&&!lightFx&&y<vh*1.5)$('#hero-sym').style.transform=`translateY(${(y*.28).toFixed(1)}px) rotate(${(y*.015).toFixed(2)}deg)`;
 })},{passive:true});
-addEventListener('resize',()=>{measure();if(innerWidth===lastW)return;lastW=innerWidth;curStep=-1;syncSteps()});
+addEventListener('resize',()=>{measure();setTopH();if(innerWidth===lastW)return;lastW=innerWidth;curStep=-1;syncSteps()});
 function pcard(p,feature){const n=countFor(p),cap=+p.capacity||0;
   return `<button class="pcard${feature?' feature':''}" data-act="openApply" data-id="${esc(p.id)}">
     <div class="pimg">${dTag(p)}${pic(p.cover,p.category,'',p.id)}</div>
