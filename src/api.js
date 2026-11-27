@@ -136,6 +136,11 @@ function cleanQuestions(qs) {
     options: (q.type === 'choice' || q.type === 'multi') && Array.isArray(q.options) ? q.options.slice(0, 10).map((o) => str(o, 40)).filter(Boolean) : [],
   })).filter((q) => q.label && !BANNED_Q.test(q.label));
 }
+async function loadConfig(env) {
+  const r = await env.DB.prepare("SELECT k, v FROM config WHERE k IN ('contact','bgManifesto','bgVoices')").all();
+  const m = Object.fromEntries(r.results.map((x) => [x.k, x.v || '']));
+  return { contact: m.contact || '', bgManifesto: m.bgManifesto || '', bgVoices: m.bgVoices || '' };
+}
 function cleanSites(d) {
   let cats = (Array.isArray(d.categories) ? d.categories : [d.category]).filter((c) => SITES.includes(c));
   cats = SITES.filter((c) => cats.includes(c));
@@ -275,7 +280,7 @@ async function bootstrap(req, env) {
     env.DB.prepare("SELECT id, author, title, description, category, status, created_at FROM ideas WHERE status != 'hidden' ORDER BY created_at DESC LIMIT 300").all(),
     env.DB.prepare('SELECT idea_id, COUNT(*) AS c FROM votes GROUP BY idea_id').all(),
     voter ? env.DB.prepare('SELECT idea_id FROM votes WHERE voter = ?').bind(voter).all() : Promise.resolve({ results: [] }),
-    env.DB.prepare("SELECT v FROM config WHERE k = 'contact'").first(),
+    loadConfig(env),
   ]);
   const vc = Object.fromEntries(votesQ.results.map((r) => [r.idea_id, r.c]));
   const mine = new Set(mineQ.results.map((r) => r.idea_id));
@@ -284,7 +289,7 @@ async function bootstrap(req, env) {
     archive,
     stories: storiesQ.results.map((s) => ({ id: s.id, author: s.author, text: s.text, archiveId: s.archive_id || '', photos: JSON.parse(s.photos || '[]'), at: s.created_at })),
     ideas: ideasQ.results.map((i) => ({ id: i.id, author: i.author, title: i.title, desc: i.description || '', category: i.category, status: i.status, at: i.created_at, votes: vc[i.id] || 0, voted: mine.has(i.id) })),
-    config: { contact: cfg?.v || '', turnstileSiteKey: env.TURNSTILE_SITE_KEY || '' },
+    config: { ...cfg, turnstileSiteKey: env.TURNSTILE_SITE_KEY || '' },
   });
 }
 
@@ -463,7 +468,7 @@ async function adminRoute(req, env, seg, method) {
       env.DB.prepare('SELECT idea_id, COUNT(*) AS c FROM votes GROUP BY idea_id').all(),
       env.DB.prepare('SELECT id, program_id, emp_no, org, name, answers, created_at FROM signups ORDER BY program_id, created_at, id').all(),
       env.DB.prepare('SELECT at, action, target FROM logs ORDER BY id DESC LIMIT 200').all(),
-      env.DB.prepare("SELECT v FROM config WHERE k = 'contact'").first(),
+      loadConfig(env),
     ]);
     const vc = Object.fromEntries(votes.results.map((r) => [r.idea_id, r.c]));
     return json({
@@ -471,7 +476,7 @@ async function adminRoute(req, env, seg, method) {
       stories: stories.results.map((s) => ({ id: s.id, author: s.author, text: s.text, archiveId: s.archive_id || '', photos: JSON.parse(s.photos || '[]'), status: s.status, at: s.created_at })),
       ideas: ideas.results.map((i) => ({ id: i.id, author: i.author, title: i.title, desc: i.description || '', category: i.category, status: i.status, at: i.created_at, votes: vc[i.id] || 0 })),
       signups: signups.results.map((s) => ({ id: s.id, programId: s.program_id, empNo: s.emp_no, org: s.org, name: s.name, answers: JSON.parse(s.answers || '{}'), at: s.created_at })),
-      logs: logs.results, config: { contact: cfg?.v || '' },
+      logs: logs.results, config: cfg,
     });
   }
   if (method === 'POST' && path === '/upload') return upload(req, env, true);
@@ -552,10 +557,21 @@ async function adminRoute(req, env, seg, method) {
   }
   if (kind === 'config' && method === 'PUT') {
     const d = await body(req);
-    const contact = str(d.contact, 80);
-    if (LINK_RE.test(contact)) fail(400, '문의처에는 링크를 넣을 수 없어요.');
-    await env.DB.prepare("INSERT INTO config (k, v) VALUES ('contact', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(contact).run();
-    await log(env, req, '문의처 변경', contact);
+    const set = (k, v) => env.DB.prepare('INSERT INTO config (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, v).run();
+    if (d.contact !== undefined) {
+      const contact = str(d.contact, 80);
+      if (LINK_RE.test(contact)) fail(400, '문의처에는 링크를 넣을 수 없어요.');
+      await set('contact', contact);
+      await log(env, req, '문의처 변경', contact);
+    }
+    for (const [k, label] of [['bgManifesto', '대표 사진(소개)'], ['bgVoices', '대표 사진(후기)']]) {
+      if (d[k] === undefined) continue;
+      const v = str(d[k], 64);
+      if (v && !KEY_RE.test(v)) fail(400, '사진 정보가 올바르지 않아요.');
+      if (v) await env.DB.prepare("UPDATE photos SET status = 'public' WHERE key = ?").bind(v).run();
+      await set(k, v);
+      await log(env, req, label + (v ? ' 변경' : ' 해제'), v);
+    }
     return json({ ok: true });
   }
   fail(404, '찾는 주소가 없어요.');
