@@ -145,11 +145,20 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 @supports (height:1svh){.stage{top:calc(72px + 6svh);height:calc(88svh - 72px)}.step{min-height:78svh}.step-intro{min-height:48svh}.step-end{min-height:46svh}}
 @media (max-width:860px){
   .scrolly{grid-template-columns:1fr;gap:0;padding-top:72px}
-  .stage{top:calc(72px + 12px);height:44vh;z-index:1;margin-bottom:8vh;background:var(--olive-d);padding-bottom:14px;box-shadow:0 -40px 0 var(--olive-d)}
-  .step{min-height:64vh}
-  @supports (height:1svh){.stage{height:44svh;margin-bottom:8svh}.step{min-height:64svh}}
-  .step-intro{min-height:auto;padding-bottom:40px}
+  /* mobile: no sticky stage — each record is one photo + text card that scrolls normally */
+  .stage{display:none}
+  .step,.step-intro,.step-end{min-height:auto!important;opacity:1;transition:none;justify-content:flex-start}
+  .step{padding-bottom:64px}
+  .step-intro{padding-bottom:36px}
+  .step-end{padding-bottom:0}
+  .steps .step-ph{display:block;aspect-ratio:4/3;overflow:hidden;background:var(--olive);margin-bottom:22px}
+  .step-ph img{width:100%;height:100%;object-fit:cover;display:block}
+  .step-ph .art{height:100%}
+  .step h3{margin-top:10px}
+  .progress{display:none}
+  .rv{transition-duration:.5s}.rv.pre{transform:translateY(16px)}
 }
+.step-ph{display:none}
 
 /* placeholder art (square) */
 .art{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(18px,3vw,36px);overflow:hidden}
@@ -504,7 +513,7 @@ textarea.in{font-size:16px}
 <div class="progress" id="progress" aria-hidden="true"></div>
 <header class="top">
   <div class="wrap">
-    <button class="brand" data-act="nav" data-view="home" aria-label="함께하는 유한 홈"><img src="logo-h.png" alt="건강한 내일, 함께하는 유한"></button>
+    <button class="brand" data-act="nav" data-view="home" aria-label="함께하는 유한 홈"><img decoding="async" src="logo-h.png" alt="건강한 내일, 함께하는 유한"></button>
     <nav class="tabs" role="tablist" aria-label="메뉴">
       <button class="tab" role="tab" data-view="home">홈</button>
       <button class="tab" role="tab" data-view="calendar">봉사 일정</button>
@@ -518,7 +527,7 @@ textarea.in{font-size:16px}
 <section data-panel="home">
   <!-- 1 hero -->
   <div class="ch olive hero">
-    <img class="hero-sym" id="hero-sym" src="symbol.png" alt="">
+    <img decoding="async" class="hero-sym" id="hero-sym" src="symbol.png" alt="">
     <div class="wrap screen">
             <h1><span>건강한 내일,</span><span>함께하는 유한</span></h1>
       
@@ -589,7 +598,7 @@ textarea.in{font-size:16px}
 
 <footer class="foot">
   <div class="wrap">
-    <div><img src="logo-h-white.png" alt="건강한 내일, 함께하는 유한"><small id="foot-contact" hidden></small><button class="btn sm" data-act="privacy" style="margin-top:16px;border-color:rgba(255,255,255,.6);color:#fff">개인정보 처리 안내</button></div>
+    <div><img decoding="async" src="logo-h-white.png" alt="건강한 내일, 함께하는 유한"><small id="foot-contact" hidden></small><button class="btn sm" data-act="privacy" style="margin-top:16px;border-color:rgba(255,255,255,.6);color:#fff">개인정보 처리 안내</button></div>
     <nav aria-label="바닥 메뉴"><button data-act="nav" data-view="calendar">봉사 일정</button><button data-act="nav" data-view="gallery">활동 갤러리</button><button data-act="nav" data-view="stories">참여 후기</button><button data-act="nav" data-view="ideas">아이디어 제안</button></nav>
   </div>
 </footer>
@@ -601,7 +610,7 @@ textarea.in{font-size:16px}
     <div class="sh-body" id="sheet-body"></div>
   </div>
 </div>
-<div class="lightbox" id="lightbox" hidden><img id="lb-img" alt=""></div>
+<div class="lightbox" id="lightbox" hidden><img decoding="async" id="lb-img" alt=""></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -681,9 +690,9 @@ const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 function cooldown(){const left=Math.ceil((S.lastPost+20000-Date.now())/1000);if(left>0){toast(`연속으로 올릴 수 없어요. ${left}초 뒤에 다시 시도해 주세요.`);return true}return false}
 const voteKey=i=>i.author+'~'+i.id;
 const voteCount=i=>+i.votes||0;
-function art(title,sub,seed){return `<div class="art g${hash(seed||title)%4}"><img class="wm" src="symbol.png" alt=""><b>${esc(title)}</b>${sub?`<small>${esc(sub)}</small>`:''}</div>`}
-function coverPic(p){return p.cover?`<img class="ph" src="${blob(p.cover)}" alt="${esc(p.title)} 안내 이미지" data-act="zoom">`:pic(p.cover,p.category,'',p.id)}
-function pic(id,title,sub,seed){return id?`<img class="ph" src="${blob(id)}" alt="${esc(title)}" loading="lazy">`:art(title,sub,seed)}
+function art(title,sub,seed){return `<div class="art g${hash(seed||title)%4}"><img decoding="async" class="wm" src="symbol.png" alt=""><b>${esc(title)}</b>${sub?`<small>${esc(sub)}</small>`:''}</div>`}
+function coverPic(p){return p.cover?`<img decoding="async" class="ph" src="${blob(p.cover)}" alt="${esc(p.title)} 안내 이미지" data-act="zoom">`:pic(p.cover,p.category,'',p.id)}
+function pic(id,title,sub,seed){return id?`<img decoding="async" class="ph" src="${blob(id)}" alt="${esc(title)}" loading="lazy">`:art(title,sub,seed)}
 
 function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,2800)}
 function failMsg(e){const c=e&&e.code;
@@ -748,6 +757,7 @@ document.querySelector('.tabs').addEventListener('click',e=>{const t=e.target.cl
 /* ---------- home ---------- */
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lightFx=matchMedia('(hover: none), (max-width: 860px)').matches;
+const mobileMQ=matchMedia('(max-width: 860px)');
 function renderHome(){
   const open=S.programs.filter(p=>state(p)==='open'&&bySite(p)).sort((a,b)=>a.date<b.date?-1:1);
   let h=siteBar('rv');
@@ -761,24 +771,24 @@ function renderHome(){
   renderScrolly();renderBgs();parallax();
   const st=S.stories.slice(0,3);
   $('#home-stories').innerHTML=st.length?st.map(s=>{const a=s.archiveId&&getArch(s.archiveId),t=String(s.text||''),img=(s.photos||[])[0];
-      return `<div class="quote rv">${img?`<img class="qimg" src="${blob(img)}" alt="" loading="lazy">`:''}<p>${esc(t.length>200?t.slice(0,200)+'…':t)}</p><div class="by">${esc(nm(s.author))}${a?' · '+esc(a.title):''}</div></div>`}).join('')
+      return `<div class="quote rv">${img?`<img decoding="async" class="qimg" src="${blob(img)}" alt="" loading="lazy">`:''}<p>${esc(t.length>200?t.slice(0,200)+'…':t)}</p><div class="by">${esc(nm(s.author))}${a?' · '+esc(a.title):''}</div></div>`}).join('')
     :`<div class="center rv"><p class="ch-sub" style="margin:0 auto">아직 올라온 후기가 없어요.</p><div style="margin-top:36px"><button class="btn" data-act="nav" data-view="stories">후기 남기기</button></div></div>`;
   observeReveal();
 }
 let curStep=-1;
 let stepEls=[];
-function syncSteps(){if(S.view!=='home')return;if(!stepEls.length||!stepEls[0].isConnected)stepEls=[...document.querySelectorAll('#steps .step[data-i]')];const steps=stepEls;if(!steps.length)return;
+function syncSteps(){if(S.view!=='home'||mobileMQ.matches)return;if(!stepEls.length||!stepEls[0].isConnected)stepEls=[...document.querySelectorAll('#steps .step[data-i]')];const steps=stepEls;if(!steps.length)return;
   const mid=innerHeight*.5;let best=0,bd=Infinity;for(const el of steps){const r=el.getBoundingClientRect();if(r.bottom<-innerHeight||r.top>innerHeight*2)continue;const d=Math.abs((r.top+r.bottom)/2-mid);if(d<bd){bd=d;best=+el.dataset.i}}
   if(best!==curStep){curStep=best;setStep(best,S._scA||[])}}
 function renderScrolly(){
   const A=S.archive.slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,5);
   const sig=JSON.stringify([S.loaded.archive,A.map(a=>[a.id,a.title,a.date,a.place,a.summary,(a.photos||[])[0],a.sample])]);
   if(sig===S._scSig)return;S._scSig=sig;S._scA=A;curStep=-1;
-  $('#frame').innerHTML=A.length?A.map((a,i)=>`<div class="layer${i?'':' on'}">${(a.photos||[])[0]?`<img src="${blob(a.photos[0])}" alt="${esc(a.title)}" loading="lazy">`:art(a.title,full(a.date),a.id)}</div>`).join('')
+  $('#frame').innerHTML=A.length?A.map((a,i)=>`<div class="layer${i?'':' on'}">${(a.photos||[])[0]?`<img decoding="async" src="${blob(a.photos[0])}" alt="${esc(a.title)}" loading="lazy">`:art(a.title,full(a.date),a.id)}</div>`).join('')
     :`<div class="layer on">${art('함께한 순간이 여기에 모여요','','x')}</div>`;
   let h=`<div class="step step-intro"><h2 class="ch-title">우리가 함께한<br>순간들</h2></div>`;
   if(!A.length)h+=`<div class="step on"><h3>${S.loaded.archive||S.offline?'아직 기록된 활동이 없어요':'기록을 불러오는 중이에요'}</h3></div>`;
-  h+=A.map((a,i)=>`<div class="step" data-i="${i}"><div class="lab">${pd(a.date).getFullYear()}. ${md(a.date)}</div><h3>${esc(a.title)}</h3>
+  h+=A.map((a,i)=>`<div class="step" data-i="${i}"><div class="step-ph">${(a.photos||[])[0]?`<img src="${blob(a.photos[0])}" alt="${esc(a.title)}" loading="lazy" decoding="async">`:art(a.title,full(a.date),a.id)}</div><div class="lab">${pd(a.date).getFullYear()}. ${md(a.date)}</div><h3>${esc(a.title)}</h3>
     <div class="meta">${a.place?`<span>${esc(a.place)}</span>`:''}${a.sample?'<span>예시 데이터</span>':''}</div>
     ${a.summary?`<p>${esc(a.summary)}</p>`:''}<button class="btn on-dark sm" data-act="archDetail" data-id="${esc(a.id)}">기록 자세히 보기</button></div>`).join('');
   h+=`<div class="step step-end"><button class="btn on-dark lg" data-act="nav" data-view="gallery">활동 갤러리 전체 보기</button></div>`;
@@ -787,7 +797,7 @@ function renderScrolly(){
 }
 function renderBgs(){const ph=S.archive.slice().sort((a,b)=>a.date<b.date?1:-1).flatMap(a=>(a.photos||[]).slice(0,2));
   const put=(id,pid)=>{const el=$('#'+id),ch=el&&el.parentElement;if(!el)return;const cur=el.dataset.pid||'';if(cur===(pid||''))return;el.dataset.pid=pid||'';
-    el.innerHTML=pid?`<img src="${blob(pid)}" alt="">`:'';ch.classList.toggle('photo',!!pid)};
+    el.innerHTML=pid?`<img decoding="async" src="${blob(pid)}" alt="">`:'';ch.classList.toggle('photo',!!pid)};
   const cf=S.config||{},ok=k=>/^[a-f0-9]{32}$/.test(k||'')?k:'';
   put('bg-manifesto',ok(cf.bgManifesto)||ph[1]||ph[0]);put('bg-voices',ok(cf.bgVoices)||ph[4]||ph[2]||ph[0])}
 function parallax(){if(reduceMotion||lightFx||S.view!=='home')return;const ims=[...document.querySelectorAll('.bgph img')];const ys=ims.map(im=>{const r=im.parentElement.getBoundingClientRect();return r.bottom<0||r.top>innerHeight?null:(r.top+r.height/2-innerHeight/2)*-.12});ims.forEach((im,i)=>{if(ys[i]!=null)im.style.transform=`translateY(${ys[i].toFixed(1)}px)`})}
@@ -806,7 +816,7 @@ function observeReveal(){
 let ticking=false,docH=0,lastW=innerWidth;
 const measure=()=>{docH=document.documentElement.scrollHeight};
 if('ResizeObserver' in window)new ResizeObserver(measure).observe(document.body);
-addEventListener('scroll',()=>{if(ticking)return;ticking=true;requestAnimationFrame(()=>{ticking=false;
+addEventListener('scroll',()=>{if(ticking||mobileMQ.matches)return;ticking=true;requestAnimationFrame(()=>{ticking=false;
   const y=scrollY,vh=innerHeight;if(!docH)measure();
   syncSteps();parallax();
   const max=docH-vh;$('#progress').style.transform=`scaleX(${max>0?Math.min(1,y/max).toFixed(4):0})`;
@@ -820,10 +830,10 @@ function pcard(p,feature){const n=countFor(p),cap=+p.capacity||0;
       <div class="pc-foot"><span>${cap?(n!=null?`${Math.min(n,cap)} / ${cap}명`:`정원 ${cap}명`):(n!=null?n+'명 신청':'')}${p.sample?' <span class="pill ex">예시</span>':''}</span><span class="go-arrow">신청하기 →</span></div></div></button>`}
 function storyCard(s,canDel){const a=s.archiveId&&getArch(s.archiveId),ph=s.photos||[];
   return `<article class="scard${ph.length?'':' q'}">
-    ${ph.length?`<div class="pics${ph.length===1?' one':''}" style="--n:${ph.length}">${ph.map(id=>`<img src="${blob(id)}" alt="" loading="lazy" data-act="zoom">`).join('')}</div>`:''}
+    ${ph.length?`<div class="pics${ph.length===1?' one':''}" style="--n:${ph.length}">${ph.map(id=>`<img decoding="async" src="${blob(id)}" alt="" loading="lazy" data-act="zoom">`).join('')}</div>`:''}
     <div class="sb">${a?`<button class="linkchip" data-act="archDetail" data-id="${esc(a.id)}">${md(a.date)} ${esc(a.title)}</button>`:''}
       <p>${esc(s.text)}</p>
-      <div class="who">${av(s.author)?`<img src="${av(s.author)}" alt="">`:''}<b>${esc(nm(s.author))}</b><span>${ago(s.at)}</span>
+      <div class="who">${av(s.author)?`<img decoding="async" src="${av(s.author)}" alt="">`:''}<b>${esc(nm(s.author))}</b><span>${ago(s.at)}</span>
       ${canDel&&S.admin?`<button class="btn sm danger" data-act="delStory" data-id="${esc(s.id)}" data-author="${esc(s.author)}">삭제</button>`:''}</div></div></article>`}
 
 /* ---------- calendar ---------- */
@@ -976,7 +986,7 @@ function archDetail(a){const ph=a.photos||[],st=S.stories.filter(s=>s.archiveId=
     ${st.length?`<div class="kicker" style="margin:8px 0 0">참여 후기 ${st.length}</div>${st.map(s=>`<div style="border-left:2px solid var(--olive);padding-left:14px"><p style="margin:0;white-space:pre-wrap;font-size:14.5px">${esc(s.text)}</p><div class="who" style="margin-top:4px"><b>${esc(nm(s.author))}</b><span>${ago(s.at)}</span></div></div>`).join('')}`:''}
     <div class="sh-foot">${S.admin?`<button class="btn" data-act="editArch" data-id="${esc(a.id)}">수정 · 사진 추가</button>`:''}${S.uid&&S.db?`<button class="btn fill" data-act="writeStory" data-id="${esc(a.id)}">이 활동 후기 쓰기</button>`:''}</div>`,
     ph.length?carousel(ph,a.title):'',true);bindCarousel()}
-function carousel(ph,title){return `<div class="car" role="region" aria-label="${esc(title)} 사진"><div class="car-track" tabindex="0">${ph.map((id,i)=>`<div class="car-slide"><img src="${blob(id)}" alt="${esc(title)} 사진 ${i+1}" ${i?'loading="lazy"':''} data-act="zoom"></div>`).join('')}</div>
+function carousel(ph,title){return `<div class="car" role="region" aria-label="${esc(title)} 사진"><div class="car-track" tabindex="0">${ph.map((id,i)=>`<div class="car-slide"><img decoding="async" src="${blob(id)}" alt="${esc(title)} 사진 ${i+1}" ${i?'loading="lazy"':''} data-act="zoom"></div>`).join('')}</div>
   ${ph.length>1?`<button class="car-btn prev" data-act="carPrev" aria-label="이전 사진">‹</button><button class="car-btn next" data-act="carNext" aria-label="다음 사진">›</button><span class="car-count">1 / ${ph.length}</span>`:''}</div>`}
 function bindCarousel(){const tr=$('#sheet-top .car-track'),ct=$('#sheet-top .car-count');if(!tr||!ct)return;const n=tr.children.length;
   tr.addEventListener('scroll',()=>{if(tr._t!=null)return;ct.textContent=`${Math.min(n,Math.round(tr.scrollLeft/tr.clientWidth)+1)} / ${n}`},{passive:true})}
